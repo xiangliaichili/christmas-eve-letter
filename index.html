@@ -1,0 +1,1070 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>平安夜来信 / CHRISTMAS EVE</title>
+<style>
+  :root{
+    --ink:#f3e6d0;
+    --gold:#ffb45a;
+    --pearl:#ffe0a0;
+    --rose:#ff2b5c;
+    --ice:#2eb8ff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:#04060d;overflow:hidden}
+  body{
+    font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+  }
+  #stage{position:fixed;inset:0;width:100vw;height:100vh;display:block}
+  #fx{
+    position:fixed;inset:0;pointer-events:none;
+    background:
+      radial-gradient(58% 42% at 50% 84%, rgba(255,150,70,.10), transparent 70%),
+      radial-gradient(80% 60% at 50% 46%, rgba(20,80,110,.10), transparent 72%),
+      radial-gradient(120% 90% at 50% 50%, transparent 42%, rgba(0,0,0,.72) 100%);
+    mix-blend-mode:screen;
+  }
+  #grain{
+    position:fixed;inset:0;pointer-events:none;opacity:.055;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/></filter><rect width='120' height='120' filter='url(%23n)'/></svg>");
+  }
+
+  /* ---------- 左侧：代码面板（模拟编辑器跟随） ---------- */
+  #editor{
+    position:fixed;left:2vw;top:10vh;
+    width:24vw;height:78vh;
+    border-radius:6px;
+    background:linear-gradient(180deg,rgba(9,13,24,.82),rgba(6,9,17,.9));
+    box-shadow:0 0 0 1px rgba(140,180,220,.10),0 18px 60px rgba(0,0,0,.6),
+               inset 0 0 60px rgba(20,60,90,.14);
+    overflow:hidden;
+    font-family:Consolas,"Cascadia Mono",monospace;
+    font-size:1.02vw;line-height:2.05vh;
+    color:#c8d4e4;
+    opacity:0;
+    backdrop-filter:blur(2px);
+  }
+  #editor.on{opacity:1}
+  #editor .bar{
+    height:3.2vh;display:flex;align-items:center;gap:.5vw;
+    padding:0 .8vw;background:rgba(255,255,255,.03);
+    border-bottom:1px solid rgba(255,255,255,.05);
+    font-size:.86vw;color:#7d8ba3;letter-spacing:.02em;
+  }
+  #editor .dot{width:.7vw;height:.7vw;border-radius:50%;background:#3a465c}
+  #editor .name{margin-left:.4vw;color:#93a3bb}
+  #code{
+    padding:.6vh 0 4vh 0;
+    height:calc(100% - 3.2vh);
+    overflow:hidden;
+    white-space:pre;
+    will-change:transform;
+  }
+  #code .ln{display:flex;padding:0 .8vw;position:relative}
+  #code .no{
+    width:2.4vw;flex:none;text-align:right;color:#4e5c74;
+    padding-right:.8vw;font-size:.9vw;
+  }
+  #code .tx{flex:1;white-space:pre;overflow:hidden}
+  #code .ln.cur{background:rgba(120,170,220,.09)}
+  #code .ln.cur .no{color:#c98f5a}
+  #code .ln.cur::before{
+    content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:#ef8a4a;
+  }
+  #code .ln.done .tx{opacity:.72}
+  .k{color:#f092ce}   /* keyword */
+  .s{color:#ffb285}   /* string */
+  .c{color:#8fd49b}   /* comment */
+  .n{color:#c6ee9d}   /* number */
+  .f{color:#ffe380}   /* func */
+  .v{color:#6aedd2}   /* const */
+  .o{color:#e8e1fb}   /* punctuation */
+
+  /* ---------- 右侧：信纸 ---------- */
+  #letter{
+    position:fixed;right:2.2vmin;top:16vmin;
+    width:44vmin;
+    opacity:0;
+    text-align:center;
+  }
+  #letter .title{
+    font-family:"STXingkai","STXingka","华文行楷","KaiTi",serif;
+    font-size:13.6vmin;line-height:1;
+    color:var(--pearl);
+    text-shadow:0 0 8vmin rgba(255,170,80,.30),0 0 1.6vmin rgba(255,200,120,.42);
+    letter-spacing:.02em;
+  }
+  #letter .sub{
+    margin-top:1.6vmin;
+    font-family:Georgia,"Times New Roman",serif;
+    font-size:1.72vmin;letter-spacing:.42em;
+    color:#f8c89e;opacity:.92;
+  }
+  #letter .rule{
+    display:flex;align-items:center;justify-content:center;gap:.9vmin;
+    margin-top:2.4vmin;color:#985645;
+  }
+  #letter .rule i{display:block;height:1px;width:15vmin;background:linear-gradient(90deg,transparent,#985645)}
+  #letter .rule i.r{background:linear-gradient(270deg,transparent,#985645)}
+  #letter .rule b{color:#f6cf91;font-size:1.5vmin;transform:translateY(-.05vmin)}
+
+  #write{
+    margin-top:3.4vmin;
+    font-family:"STXingkai","STXingka","华文行楷","KaiTi",serif;
+    font-size:4.1vmin;line-height:1.62;
+    color:#f7ece0;
+    text-shadow:0 0 3.2vmin rgba(255,190,140,.24);
+    min-height:16vmin;
+    letter-spacing:.06em;
+  }
+  #write .row{white-space:nowrap}
+  #write .ch{
+    opacity:0;display:inline-block;
+    transition:opacity .42s ease, filter .42s ease, transform .42s ease;
+    filter:blur(6px);transform:translateY(.35vmin);
+  }
+  #write .ch.on{opacity:1;filter:blur(0);transform:none}
+
+  /* ---------- 底部控制 ---------- */
+  #hud{
+    position:fixed;left:50%;bottom:2.4vmin;transform:translateX(-50%);
+    display:flex;gap:1.4vmin;align-items:center;
+    font-size:1.25vmin;color:#9fb0c6;opacity:0;
+  }
+  #hud.on{opacity:1}
+  #hud button{
+    font:inherit;color:#dbe6f5;cursor:pointer;
+    background:rgba(140,180,240,.08);
+    border:1px solid rgba(140,180,240,.22);
+    padding:.55vmin 1.5vmin;border-radius:999px;
+    transition:background .2s,border-color .2s;
+  }
+  #hud button:hover{background:rgba(140,180,240,.18);border-color:rgba(160,200,255,.4)}
+  #hud .tip{letter-spacing:.06em}
+
+  /* 触屏设备：隐藏键盘提示，只保留重播按钮 */
+  @media (pointer:coarse){ #hud .tip{display:none} }
+
+  /* 竖屏 / 窄屏：隐藏 VS Code 面板，球在上、信纸在下 */
+  @media (max-aspect-ratio: 1/1){
+    #editor{display:none}
+    #hud .tip{display:none}
+    #letter{width:88vw;right:6vw;top:auto;bottom:10vh}
+    #letter .title{font-size:20vw}
+    #letter .sub{font-size:2.5vw;letter-spacing:.22em;margin-top:2.4vw}
+    #letter .rule{margin-top:3.2vw}
+    #letter .rule i{width:24vw}
+    #letter .rule b{font-size:2.6vw}
+    #write{font-size:6.4vw;margin-top:4vw;min-height:auto}
+    #hud{font-size:3vw;bottom:2.5vh}
+    #hud button{padding:1.2vw 4vw}
+  }
+
+  /* WebGL2 不可用时的静态祝福卡 */
+  #fallback{
+    display:none;position:fixed;inset:0;z-index:10;
+    align-items:center;justify-content:center;flex-direction:column;
+    background:radial-gradient(60% 50% at 50% 45%,#10202e,#04060d 75%);
+    text-align:center;padding:8vw;
+  }
+  #fallback .ft{font-family:"STXingkai","STXingka","华文行楷","KaiTi",serif;font-size:14vw;color:#ffe0a0;text-shadow:0 0 8vw rgba(255,170,80,.35)}
+  #fallback .fp{margin-top:4vw;font-size:4.2vw;color:#f7ece0;line-height:1.8}
+  #fallback .fs{margin-top:4vw;font-family:Georgia,serif;font-size:2.4vw;letter-spacing:.3em;color:#f8c89e}
+  @media (min-aspect-ratio: 1/1){ #fallback .ft{font-size:9vw} #fallback .fp{font-size:2.6vw} #fallback .fs{font-size:1.4vw} }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="fx"></div>
+<div id="grain"></div>
+
+<div id="editor">
+  <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="name">平安夜来信.py</span></div>
+  <div id="code"></div>
+</div>
+
+<div id="letter">
+  <div class="title">平安夜</div>
+  <div class="sub">12.24 &nbsp;/&nbsp; CHRISTMAS EVE</div>
+  <div class="rule"><i></i><b>◆</b><i class="r"></i></div>
+  <div id="write"></div>
+</div>
+
+<div id="hud">
+  <span class="tip">Enter 重播 · Esc 退出</span>
+  <button id="replay">重播</button>
+</div>
+
+<div id="fallback">
+  <div class="ft">平安夜</div>
+  <div class="fp">可可，<br>愿你岁岁平安，夜夜好梦</div>
+  <div class="fs">12.24 / CHRISTMAS EVE</div>
+</div>
+
+<script>
+"use strict";
+const canvas = document.getElementById("stage");
+const gl = canvas.getContext("webgl2", {
+  alpha: false, antialias: true, premultipliedAlpha: false,
+  powerPreference: "high-performance",
+});
+if (!gl) {
+  document.getElementById("fallback").style.display = "flex";
+} else {
+
+/* =====================================================================
+   平安夜来信 · Web 版
+   原脚本：Python + moderngl + ctypes 透明叠加层（Windows 桌面）
+   网页版：WebGL2 渲染 3D 圣诞球 / 缎带 / 粒子，DOM 层渲染手写信与代码面板
+   ===================================================================== */
+const NAME = "可可";
+const MESSAGE = "愿你岁岁平安，夜夜好梦";
+const DEFAULT_MSG = "愿你岁岁平安，夜夜好梦";
+const SEED = 1224;
+const TAU = Math.PI * 2;
+
+/* ---------- 时间轴（对应原脚本 festival / ease） ---------- */
+const ease = (a, b, t) => {
+  const v = Math.min(1, Math.max(0, (t - a) / (b - a)));
+  return v * v * (3 - 2 * v);
+};
+const smoothstep = (a, b, x) => ease(a, b, x);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+function festival(t) {
+  return {
+    light: ease(0, 3, t),
+    gather: ease(1, 6, t),
+    ribbon: ease(7, 12, t),
+    wishes: ease(12, 18, t),
+  };
+}
+
+/* ---------- 确定性随机（对应 SEED = 1224） ---------- */
+function rng(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s ^= s << 13; s >>>= 0;
+    s ^= s >>> 17;
+    s ^= s << 5;  s >>>= 0;
+    return s / 4294967296;
+  };
+}
+
+/* =====================================================================
+   WebGL2
+   ===================================================================== */
+const NOISE = `
+float hash(vec2 p){
+    vec3 q = fract(vec3(p.xyx) * vec3(.1031,.1030,.0973));
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+float noise(vec2 p){
+    vec2 i = floor(p), v = fract(p);
+    v = v * v * (3. - 2. * v);
+    return mix(mix(hash(i), hash(i + vec2(1,0)), v.x),
+               mix(hash(i + vec2(0,1)), hash(i + 1.), v.x), v.y);
+}
+float fb(vec2 p){
+    return noise(p)*.54 + noise(p*2.14)*.262 + noise(p*4.16)*.13 + noise(p*8.07)*.068;
+}
+float bell(float a){ return exp(-a*a); }
+`;
+
+/* ---------- 全屏夜空 ---------- */
+const BG_VS = `#version 300 es
+in vec2 aV;
+out vec2 vUv;
+void main(){ vUv = aV*.5+.5; gl_Position = vec4(aV,0.,1.); }`;
+
+const BG_FS = `#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform float uT, uLight, uGather;
+out vec4 col;
+` + NOISE + `
+void main(){
+    vec2 p = vec2(vUv.x, 1.0 - vUv.y) * vec2(1920., 1080.);
+    vec2 c = p - vec2(960., 845.);
+    float r = length(c * vec2(.97, .92));
+    vec3 night = vec3(.009,.018,.052);
+    vec3 halo  = vec3(.039,.23,.24);
+    vec3 base = night + halo * (.064 + .66*exp(-r*.0044)) * (.35+.65*uLight);
+    // 地平线暖光
+    float y = p.y - 873.;
+    base += vec3(.55,.24,.10) * .30 * bell(y/74.) * bell((p.x-920.)/435.) * uLight;
+    // 远处楼影
+    float band = smoothstep(-14., 14., y) * (1.-smoothstep(.0, 190., y));
+    base *= 1. - .55*band;
+    // 夜色细噪
+    base += hash(floor(p)) * .010;
+    col = vec4(base, 1.);
+}`;
+
+/* ---------- 圣诞球 ---------- */
+const BALL_VS = `#version 300 es
+precision highp float;
+in vec3 aPos;
+in vec3 aNrm;
+in vec2 aUv;
+in vec3 aMat;        // id, param
+uniform float uT;
+uniform vec2 uK, uOffset;
+out vec3 vPos, vNrm;
+out vec2 vUv;
+out float vId, vPar;
+void main(){
+    vec3 p = aPos;
+    float id = aMat.x;
+    float s = smoothstep(1.0, 6.6, uT);          // 汇聚浮现
+    float ang = -0.17 + 0.14*sin(uT*.81) + 2.9*(1.0 - smoothstep(1.0, 7.0, uT));
+    float c = cos(ang), sn = sin(ang);
+    mat2 R = mat2(c, sn, -sn, c);
+    // 轻微呼吸
+    p *= .965 + .045*sin(uT*.7);
+    p.y += 7.0*sin(1.35*uT) * step(10.0, id);
+    p.xz = R * p.xz;
+    vec3 n = aNrm;
+    n.xz = R * n.xz;
+    gl_Position = vec4(p.xy * uK * s + uOffset, -p.z/2600.0, 1.0);
+    vPos = aPos; vNrm = n; vUv = aUv; vId = id; vPar = aMat.y;
+}`;
+
+const BALL_FS = `#version 300 es
+precision highp float;
+in vec3 vPos, vNrm;
+in vec2 vUv;
+in float vId, vPar;
+uniform float uT, uRibbon, uWishes;
+out vec4 frag;
+` + NOISE + `
+void main(){
+    float id = vId;
+    vec3 p = vPos;
+    vec2 uv = vUv;
+
+    // 缎带与蝴蝶结按行程逐步显形
+    float reveal = 99.;
+    if (id > 13.5 && id < 14.5) reveal = uT - 6.85 - (1.0 - uv.y) * 2.4;
+    if (id > 14.5 && id < 15.5) reveal = uT - 8.75 - uv.x * 1.3;
+    if (id > 15.5)              reveal = uT - 9.35 - uv.x * 2.1;
+    if (reveal < 0.0) discard;
+
+    vec3 N = normalize(vNrm);
+    vec3 V = normalize(vec3(0., .22, 1.));
+    if (dot(N, V) < 0.) N = -N;
+    vec3 L = normalize(vec3(-.56, .72, .41));
+    vec3 H = normalize(L + V);
+
+    vec3 base = vec3(.98,.9,.79);
+    vec3 env  = vec3(0.);
+    float shine = .32, power = 46.;
+    float grit = hash(floor(p.xy*1.45 + vec2(p.z*.32)));
+    float rough = fb(p.xz*.028 + p.y*.026);
+
+    if (id > 10.5 && id < 11.5) {
+        /* 红漆果身 + 积雪 + 细碎闪粉 */
+        float streak = fb(uv*vec2(330.,12.));
+        float blush  = fb(uv*vec2(16.,7.));
+        float freckle = smoothstep(.93,.997, noise(uv*vec2(350.,191.)));
+        base = mix(vec3(.29,.003,.018), vec3(1.02,.036,.022), streak*.62 + blush*.56);
+        base += vec3(.97,.54,.19)*freckle + .024*(grit-.5);
+        env = vec3(.104,.003,.008);
+        float snow = fb(uv*48.) + .23*grit + .185*noise(uv*244.);
+        if (p.y > 214. - 40.*(snow-.81) && snow > .60) base = mix(base, vec3(.95,.96,1.), .90);
+        float h = pow(max(0., dot(N,H)), 20.);
+        env += vec3(.34,.19,.131)*h;
+        shine = .72; power = 103.;
+    } else if (id > 11.5 && id < 12.5) {
+        base = vec3(.27,.105,.042)*(.58 + rough);       // 球帽
+    } else if (id > 12.5 && id < 13.5) {
+        float vein = bell((uv.y-.5)*35.) + bell(10.*sin(uv.x*27.-4.*abs(uv.y-.5)));
+        base = vec3(.16,.55,.115)*(.91+rough) + vec3(.23,.25,.068)*vein;   // 叶
+    } else if (id > 13.5) {
+        float edge = id > 14.5 ? uv.y : uv.x;
+        float stripes = .5 + .5*cos(39.*edge);
+        base = vec3(1.02,.55,.113)*(.77 + .18*stripes + .07*grit);
+        env = vec3(.21,.094,.024) + vec3(.54,.39,.155)*smoothstep(.42,.472, abs(edge-.5));
+        shine = 1.18; power = 23.;
+    }
+
+    float ndl  = dot(N, L);
+    float wrap = clamp((ndl + .25)*.8, 0., 1.);
+    float rim  = pow(1. - max(0., dot(N,V)), 2.4);
+    float refl = pow(max(dot(N,H), 0.), power);
+    float side = clamp(dot(N, normalize(vec3(.91,.47,-.62))), 0., 1.);
+
+    vec3 col = base * (vec3(.30,.28,.30) + (.32 + .62*wrap)*vec3(.92,.88,.86)
+               + vec3(.30,.20,.10)*side)
+             + env
+             + vec3(1.,.907,.76)*shine*refl
+             + rim*vec3(.39,.31,.23)
+             + vec3(.43,.52,.68)*pow(max(dot(N, normalize(vec3(.92,.22,.42))),0.), 71.)*shine;
+
+    // 显形瞬间的边缘亮线
+    col += vec3(1.,.67,.29) * exp(-max(reveal,0.)*5.) * step(reveal, .5);
+    frag = vec4(col, 1.);
+}`;
+
+/* ---------- 粒子（点精灵） ---------- */
+const PT_VS = `#version 300 es
+precision highp float;
+in vec2 aPos;      // 像素坐标 0..1920 / 0..1080
+in float aSize;
+in vec3 aColor;
+in float aSoft;    // 0 实心光点 1 柔光
+uniform vec2 uRes;
+uniform float uU, uPx;
+out vec3 vColor;
+out float vSoft;
+void main(){
+    vec2 px = (aPos - vec2(960., 540.)) * uU + uRes * .5;
+    vec2 ndc = px / uRes * 2.0 - 1.0;
+    gl_Position = vec4(ndc.x, -ndc.y, 0., 1.);
+    gl_PointSize = max(1.0, aSize * uU * uPx);
+    vColor = aColor; vSoft = aSoft;
+}`;
+
+const PT_FS = `#version 300 es
+precision highp float;
+in vec3 vColor;
+in float vSoft;
+out vec4 frag;
+void main(){
+    vec2 q = gl_PointCoord*2.0 - 1.0;
+    float d = dot(q,q);
+    if (d > 1.0) discard;
+    float a = exp(-4.8*d);
+    if (vSoft > .5) a = (1. - smoothstep(.05, 1., d))*1.1 + .8*exp(-14.*d);
+    frag = vec4(vColor*a, 1.);
+}`;
+
+/* =====================================================================
+   GL 工具
+   ===================================================================== */
+function compile(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+    throw new Error(gl.getShaderInfoLog(s) + "\n" + src.split("\n").slice(0, 4).join("\n"));
+  }
+  return s;
+}
+function program(vs, fs) {
+  const p = gl.createProgram();
+  gl.attachShader(p, compile(gl.VERTEX_SHADER, vs));
+  gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u = {};
+  const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) {
+    const info = gl.getActiveUniform(p, i);
+    u[info.name] = gl.getUniformLocation(p, info.name);
+  }
+  // 被优化掉的 uniform 取到 undefined，这里统一回落成 null（gl.uniform*(null,..) 是空操作）
+  const safe = new Proxy(u, { get: (o, k) => (k in o ? o[k] : null) });
+  return { p, u: safe };
+}
+
+/* =====================================================================
+   几何：按原脚本的曲面方程重建
+   ===================================================================== */
+const VERT = [];   // 位置
+const NRM = [];    // 法线
+const UVS = [];    // uv
+const MAT = [];    // id, param
+const IDX = [];
+
+const V3 = (x, y, z) => [x, y, z];
+
+/* 参数面：fn(u,v) -> [x,y,z]，按数值差分求法线 */
+function patch(nu, nv, fn, id, param = 0) {
+  const base = VERT.length / 3;
+  const grid = [];
+  const h = 1e-3;
+  for (let j = 0; j <= nv; j++) {
+    for (let i = 0; i <= nu; i++) {
+      const u = i / nu, v = j / nv;
+      const P = fn(u, v);
+      const Pu = fn(Math.min(1, u + h), v);
+      const Pv = fn(u, Math.min(1, v + h));
+      const du = V3(Pu[0] - P[0], Pu[1] - P[1], Pu[2] - P[2]);
+      const dv = V3(Pv[0] - P[0], Pv[1] - P[1], Pv[2] - P[2]);
+      let n = V3(du[1] * dv[2] - du[2] * dv[1],
+                 du[2] * dv[0] - du[0] * dv[2],
+                 du[0] * dv[1] - du[1] * dv[0]);
+      const L = Math.hypot(n[0], n[1], n[2]) || 1;
+      n = V3(n[0] / L, n[1] / L, n[2] / L);
+      VERT.push(P[0], P[1], P[2]);
+      NRM.push(n[0], n[1], n[2]);
+      UVS.push(u, v);
+      MAT.push(id, param, 0);
+    }
+  }
+  for (let j = 0; j < nv; j++) {
+    for (let i = 0; i < nu; i++) {
+      const a = base + j * (nu + 1) + i;
+      const b = a + 1, c = a + nu + 1, d = c + 1;
+      IDX.push(a, b, c, c, b, d);
+    }
+  }
+}
+
+/* 五瓣果肩、自然内凹的果蒂 */
+function fruitRaw(u, v) {
+  const p = TAU * u, h = v * Math.PI;
+  const r = 271 * Math.pow(Math.sin(h), .81) * (1 + .139 * Math.cos(h)) *
+            (1 + .023 * Math.cos(5 * p + .6) * Math.cos(h) ** 2 + .012 * Math.sin(3 * p));
+  let y = 267 * Math.cos(h) - 83 * Math.exp(-h * h * 5.3) +
+          39 * Math.exp(-Math.pow((Math.PI - h) * 3.5, 2));
+  y += 8 * Math.cos(5 * p + .6) * Math.sin(h * 2) ** 2 * Math.cos(h);
+  return [r * Math.cos(p), y, r * Math.sin(p)];
+}
+
+function buildGeometry() {
+  // 球体
+  patch(120, 74, (u, v) => fruitRaw(u, v), 11);
+
+  // 球帽
+  patch(26, 22, (u, v) => [
+    -60 * Math.pow(v, 1.54) + (10 - 3 * v) * Math.cos(TAU * u),
+    178 + 156 * v,
+    (10 - 3 * v) * Math.sin(TAU * u) + 11 * v,
+  ], 12);
+
+  // 叶子
+  patch(52, 26, (u, v) => {
+    const q = 2 * v - 1, s = Math.pow(Math.sin(Math.PI * u), .8);
+    return [-41 - 183 * u,
+            298 + 41 * Math.sin(Math.PI * u) - 45 * u + 53 * q * s + 16 * Math.abs(q) * s,
+            15 + 75 * u + 31 * q * s];
+  }, 13);
+
+  // 两层交叉缎带
+  for (let j = 0; j < 2; j++) {
+    patch(10, 78, (u, v) => {
+      const uu = ((u - .5) * .034 + .5 * j + .21 + 1) % 1;
+      const vv = v * .893 + .059;
+      const s = fruitRaw(uu, vv);
+      return [s[0] * 1.028, s[1] * 1.026, s[2] * 1.028];
+    }, 14, j);
+  }
+
+  // 立体蝴蝶结：双环 + 飘带
+  for (const side of [-1, 1]) {
+    patch(54, 14, (u, v) => {
+      const a = TAU * u, q = 2 * v - 1, s = Math.sin(Math.PI * u);
+      return [32 + side * (194 * s + .3 * q * 37),
+              243 + 87 * s + 61 * Math.sin(a) * s + q * 31 * Math.cos(a),
+              96 + 75 * Math.sin(a) + q * 31 * Math.sin(a) + 14 * s];
+    }, 15, side);
+    patch(64, 12, (u, v) => {
+      const q = v * 2 - 1;
+      return [30 + side * (300 * u + 35 * Math.sin(6 * u + side * .39) + q * 28 * Math.sin(8 * u)),
+              251 - (295 + 40 * side) * u + 62 * Math.sin(6 * u) + q * 34 * Math.cos(7 * u) + 20 * Math.abs(q) * u ** 9,
+              98 + 148 * Math.sin(2.9 * u) + q * 19];
+    }, 16, side);
+  }
+
+  // 蝴蝶结中心球
+  patch(28, 14, (u, v) => [
+    30 + 40 * Math.cos(TAU * u) * Math.sin(v * Math.PI),
+    249 + 30 * Math.cos(v * Math.PI),
+    108 + 36 * Math.sin(TAU * u) * Math.sin(v * Math.PI),
+  ], 15);
+}
+
+buildGeometry();
+
+/* =====================================================================
+   程序与缓冲
+   ===================================================================== */
+const bgProg = program(BG_VS, BG_FS);
+const ballProg = program(BALL_VS, BALL_FS);
+const ptProg = program(PT_VS, PT_FS);
+
+const bgVAO = gl.createVertexArray();
+gl.bindVertexArray(bgVAO);
+{
+  const b = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, b);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(bgProg.p, "aV");
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+}
+
+const ballVAO = gl.createVertexArray();
+gl.bindVertexArray(ballVAO);
+{
+  const vbo = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+  const data = new Float32Array(VERT.length / 3 * 8);
+  for (let i = 0, k = 0; i < VERT.length / 3; i++) {
+    data[k++] = VERT[i * 3]; data[k++] = VERT[i * 3 + 1]; data[k++] = VERT[i * 3 + 2];
+    data[k++] = NRM[i * 3];  data[k++] = NRM[i * 3 + 1];  data[k++] = NRM[i * 3 + 2];
+    data[k++] = MAT[i * 3];  data[k++] = MAT[i * 3 + 1];
+  }
+  gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+  const stride = 8 * 4;
+  for (const [name, size, off] of [["aPos", 3, 0], ["aNrm", 3, 12], ["aMat", 2, 24]]) {
+    const loc = gl.getAttribLocation(ballProg.p, name);
+    if (loc < 0) continue;
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, size, gl.FLOAT, false, stride, off);
+  }
+  const ibo = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(IDX), gl.STATIC_DRAW);
+
+  // 球体网格只需要 uv 用于着色器里的条纹/雪花
+  const uvbo = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, uvbo);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(UVS), gl.STATIC_DRAW);
+  const uvLoc = gl.getAttribLocation(ballProg.p, "aUv");
+  if (uvLoc >= 0) {
+    gl.enableVertexAttribArray(uvLoc);
+    gl.vertexAttribPointer(uvLoc, 2, gl.FLOAT, false, 0, 0);
+  }
+}
+
+/* 粒子 VAO：每帧重写 */
+const MAX_PT = 14000;
+const ptData = new Float32Array(MAX_PT * 7);
+const ptVAO = gl.createVertexArray();
+const ptVBO = gl.createBuffer();
+gl.bindVertexArray(ptVAO);
+gl.bindBuffer(gl.ARRAY_BUFFER, ptVBO);
+gl.bufferData(gl.ARRAY_BUFFER, ptData.byteLength, gl.DYNAMIC_DRAW);
+{
+  const st = 7 * 4;
+  const a = gl.getAttribLocation(ptProg.p, "aPos");
+  const b = gl.getAttribLocation(ptProg.p, "aSize");
+  const c = gl.getAttribLocation(ptProg.p, "aColor");
+  const d = gl.getAttribLocation(ptProg.p, "aSoft");
+  gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, st, 0);
+  gl.enableVertexAttribArray(b); gl.vertexAttribPointer(b, 1, gl.FLOAT, false, st, 8);
+  gl.enableVertexAttribArray(c); gl.vertexAttribPointer(c, 3, gl.FLOAT, false, st, 12);
+  gl.enableVertexAttribArray(d); gl.vertexAttribPointer(d, 1, gl.FLOAT, false, st, 24);
+}
+let ptCount = 0;
+function addPoint(x, y, size, r, g, b, soft = 0) {
+  if (ptCount >= MAX_PT || !(x > -4000 && x < 6000)) return;
+  const k = ptCount * 7;
+  ptData[k] = x; ptData[k + 1] = y; ptData[k + 2] = size;
+  ptData[k + 3] = r; ptData[k + 4] = g; ptData[k + 5] = b;
+  ptData[k + 6] = soft;
+  ptCount++;
+}
+
+/* =====================================================================
+   粒子层：星尘 / 聚拢的萤火 / 金色弧线 / 环状闪光 / 飘雪
+   ===================================================================== */
+const ICE = [.18, .72, 1.];
+const ROSE = [1., .17, .36];
+const GOLD = [1., .48, .115];
+const PEARL = [1., .81, .55];
+
+const Rand = rng(SEED);
+function gen(n, dims) {
+  return Array.from({ length: dims }, () => Float32Array.from({ length: n }, Rand));
+}
+const DUST = gen(760, 7);
+const STARS = gen(1700, 7);
+const ARC = gen(420, 6);
+
+function sky(t, F) {
+  const [A, B, C, D, E, Fx, G] = DUST;
+  const n = A.length;
+  for (let i = 0; i < n; i++) {
+    const a = A[i], b = B[i], c = C[i], d = D[i], e = E[i], f = Fx[i], g = G[i];
+    const u = (a * 1920 + 23 * Math.sin(t * .7 + e * 23) + 18 * t * d) % 1920;
+    const v = (b * 1160 + t * 54 * (c + .17)) % 1160 - 40;
+    let k = (.13 + .87 * Math.pow(.5 + .5 * Math.sin(f * TAU + t * 1.77), 5)) * (.22 + .75 * F.gather);
+    k *= clamp(Math.abs(u - 920) / 405, .18, 1);
+    const s = .55 + .75 * F.light;
+    addPoint(u, v, 1.1 + 3.8 * d,
+      k * (ICE[0] * .31 + PEARL[0] * .78) * s,
+      k * (ICE[1] * .31 + PEARL[1] * .78) * s,
+      k * (ICE[2] * .31 + PEARL[2] * .78) * s, 0);
+  }
+  // 抽样柔和光斑
+  for (let i = 0; i < n; i += 14) {
+    const a = A[i], b = B[i], c = C[i], d = D[i], e = E[i], f = Fx[i];
+    const u = (a * 1920 + 23 * Math.sin(t * .7 + e * 23) + 18 * t * d) % 1920;
+    const v = (b * 1160 + t * 54 * (c + .17)) % 1160 - 40;
+    let k = (.13 + .87 * Math.pow(.5 + .5 * Math.sin(f * TAU + t * 1.77), 5)) * (.22 + .75 * F.gather);
+    k *= clamp(Math.abs(u - 920) / 405, .18, 1);
+    addPoint(u, v, 8 + 23 * c, k * .22 * PEARL[0], k * .22 * PEARL[1], k * .22 * PEARL[2], 1);
+  }
+
+  // 从地面升起的萤火，汇聚成球
+  const [sA, sB, sC, sD, sE, sF, sG] = STARS;
+  const kk = Math.min(1, F.light * 1.76) * (1 - ease(4.88, 7.08, t));
+  if (kk > 0.002) {
+    const m = sA.length;
+    for (let i = 0; i < m; i++) {
+      const a = sA[i], b = sB[i], c = sC[i], d = sD[i], e = sE[i], f = sF[i], g = sG[i];
+      const lift = clamp((t - .13 - b * 3.6) * .57, 0, 1);
+      const r = 35 + 354 * d + 183 * (1 - lift);
+      const ang = a * TAU + 1.43 * t + 5 * lift;
+      const x = 920 + r * Math.cos(ang);
+      const y = 839 + 71 * (r * Math.sin(ang)) / 412 - lift * (490 * c + 141 * e);
+      const glow = kk * (1 - lift * .72) * (.24 + g ** 5) * (.89 + .18 * F.gather);
+      addPoint(x, y, 1.3 + 3.1 * f,
+        glow * (ICE[0] * .76 + PEARL[0] * .4),
+        glow * (ICE[1] * .76 + PEARL[1] * .4),
+        glow * (ICE[2] * .76 + PEARL[2] * .4), 0);
+    }
+    for (let i = 0; i < m; i += 23) {
+      const a = sA[i], b = sB[i], c = sC[i], d = sD[i], e = sE[i], f = sF[i], g = sG[i];
+      const lift = clamp((t - .13 - b * 3.6) * .57, 0, 1);
+      const r = 35 + 354 * d + 183 * (1 - lift);
+      const ang = a * TAU + 1.43 * t + 5 * lift;
+      const x = 920 + r * Math.cos(ang);
+      const y = 839 + 71 * (r * Math.sin(ang)) / 412 - lift * (490 * c + 141 * e);
+      const glow = kk * (1 - lift * .72) * (.24 + g ** 5) * (.89 + .18 * F.gather);
+      addPoint(x, y, 24, glow * PEARL[0] * .2, glow * PEARL[1] * .2, glow * PEARL[2] * .2, 1);
+    }
+  }
+
+  // 地面金色的扁弧
+  const [aA, aB, aC, aD, aE, aF] = ARC;
+  for (let i = 0; i < aA.length; i++) {
+    const r = 235 + 174 * aA[i];
+    const ang = TAU * aB[i] + .29 * t;
+    const g = .028 + .17 * aF[i] ** 8;
+    addPoint(920 + r * Math.sin(ang), 865 + r * .135 * Math.cos(ang) + 6 * aD[i],
+      2 + 8 * aE[i], g * PEARL[0], g * PEARL[1], g * PEARL[2], 1);
+  }
+}
+
+function decorate(t, F) {
+  const [sA, sB, sC, sD, sE, sF, sG] = STARS;
+  const n = sA.length;
+
+  // 金色斜线：从地面升起
+  const limit = ease(5.2, 10.5, t);
+  const k = limit * (1 - ease(9.55, 11., t));
+  if (k > 0.003) {
+    for (let i = 0; i < n; i++) {
+      const a = sA[i], b = sB[i], c = sC[i], d = sD[i], e = sE[i], f = sF[i];
+      const u = limit * (1 - .58 * b);
+      const ang = 19 * u;
+      const x = 920 + (349 + 36 * Math.sin(TAU * a)) * Math.cos(ang);
+      const y = 808 - 612 * u + 60 * Math.sin(ang) + 57 * (e - .5);
+      const gg = Math.pow(1 - b, 4) * k * .61;
+      addPoint(x, y, 1.3 + 3 * d, gg * GOLD[0], gg * GOLD[1], gg * GOLD[2], 0);
+    }
+    sparkle(920 + 349 * Math.cos(19 * limit), 808 - 612 * limit + 60 * Math.sin(19 * limit), k, F);
+  }
+
+  // 环绕球体的星环
+  const lumBase = ease(9.56, 13.48, t) * (.86 + .16 * F.wishes);
+  for (let i = 0; i < n; i++) {
+    const a = sA[i], b = sB[i], c = sC[i], g = sG[i];
+    const q = TAU * a + t * .11 + .13 * F.ribbon;
+    const r = 387 + 92 * (c - .5);
+    const sg = Math.sin(q * 3 + t);
+    const lum = lumBase * (.092 + .93 * g ** 5) * (.44 + .56 * sg * sg);
+    addPoint(920 + Math.cos(q) * r, 493 + Math.sin(q) * r, 1 + 2 * b,
+      lum * PEARL[0], lum * PEARL[1], lum * PEARL[2], 0);
+  }
+  for (let i = 0; i < n; i += 68) {
+    const a = sA[i], b = sB[i], c = sC[i], g = sG[i];
+    const q = TAU * a + t * .11 + .13 * F.ribbon;
+    const r = 387 + 92 * (c - .5);
+    const lum = lumBase * (.092 + .93 * g ** 5);
+    addPoint(920 + Math.cos(q) * r, 493 + Math.sin(q) * r, 30,
+      lum * PEARL[0] * .55, lum * PEARL[1] * .55, lum * PEARL[2] * .55, 1);
+  }
+
+  // 九个环上闪光
+  for (let j = 0; j < 9; j++) {
+    const w = .69813 * j + .16 * t;
+    const kk = .07 + .91 * Math.pow(.5 + .5 * Math.sin(t * 2.23 + 15 * j), 8);
+    sparkle(920 + 388 * Math.cos(w), 493 + 388 * Math.sin(w), kk * ease(10., 13., t), F);
+  }
+
+  // 缓缓落下的雪 / 火星
+  for (let i = 0; i < 190; i++) {
+    const a = sA[i], b = sB[i], c = sC[i], f = sF[i], g = sG[i];
+    const y = (1160 * b + t * (52 + 63 * c)) % 1160 - 53;
+    const gg = g * g * .63 + .04;
+    addPoint(1920 * a, y, 9 + 18 * f, gg * .7, gg * .91, gg * 1., 1);
+  }
+}
+
+function sparkle(x, y, k, F) {
+  if (k <= 0.004) return;
+  addPoint(x, y, 83, PEARL[0] * .46 * k, PEARL[1] * .46 * k, PEARL[2] * .46 * k, 1);
+  addPoint(x, y, 26, PEARL[0] * 2.6 * k, PEARL[1] * 2.6 * k, PEARL[2] * 2.6 * k, 1);
+  addPoint(x, y, 9, PEARL[0] * 2.2 * k, PEARL[1] * 2.2 * k, PEARL[2] * 2.2 * k, 0);
+}
+
+/* =====================================================================
+   DOM 层：手写信 + 代码面板
+   ===================================================================== */
+const writeEl = document.getElementById("write");
+const letterEl = document.getElementById("letter");
+const editorEl = document.getElementById("editor");
+const codeEl = document.getElementById("code");
+const hudEl = document.getElementById("hud");
+
+/* ---- 手写信 ---- */
+let letters = [];       // 所有字符 span
+let charTotal = 0;
+function layoutLetter() {
+  const rows = [];
+  const nm = NAME.trim();
+  if (nm) rows.push(nm + "，");
+  let buf = "";
+  const para = MESSAGE.trim() || DEFAULT_MSG;
+  for (const ch of para) {
+    buf += ch;
+    if (buf.length >= 7 || "，。！？；、".includes(ch)) { rows.push(buf); buf = ""; }
+  }
+  if (buf) rows.push(buf);
+
+  writeEl.innerHTML = rows.map(r =>
+    `<div class="row">` +
+    [...r].map(ch => `<span class="ch">${ch === " " ? "&nbsp;" : ch}</span>`).join("") +
+    `</div>`
+  ).join("");
+
+  letters = [...writeEl.querySelectorAll(".ch")];
+  charTotal = letters.length;
+  const n = rows.length;
+  writeEl.style.fontSize = n <= 2 ? "5.2vmin" : n <= 3 ? "4.4vmin" : "3.6vmin";
+}
+layoutLetter();
+
+/* ---- 代码面板：真实源码片段 ---- */
+const SRC = [
+  `"""平安夜来信   /   CHRISTMAS EVE"""`,
+  `NAME = '${NAME}'`,
+  `MESSAGE = '${MESSAGE}'`,
+  ``,
+  `def festival(t):`,
+  `    # 平安夜，愿平安如期而至`,
+  `    light = ease(0, 3, t)`,
+  `    gather = ease(1, 6, t)`,
+  `    ribbon = ease(7, 12, t)`,
+  `    wishes = ease(12, 18, t)`,
+  `    return light, gather, ribbon, wishes`,
+  ``,
+  `def fireflies(x, y, t):`,
+  `    # 让每一点光都找到归宿`,
+  `    a = x * 2 * pi + t`,
+  `    r = 360 * y`,
+  `    return r * cos(a), r * sin(a)`,
+  ``,
+  `def ease(a, b, t):`,
+  `    v = min(1., max(0., (t-a)/(b-a)))`,
+  `    return v*v*(3-2*v)`,
+  ``,
+  `def handwriting():`,
+  `    paragraph = (MESSAGE.strip() or DEFAULT)[:48]`,
+  `    if NAME.strip():`,
+  `        lines.append(NAME.strip()[:12]+'，')`,
+  `    for j, row in enumerate(lines):`,
+  `        for i, ch in enumerate(row):`,
+  `            data = pen_map(ch)`,
+  `            stamp = (n + .96*clock/255) / total`,
+  `    return Image.fromarray(out), dots, total`,
+  ``,
+  `class Model:`,
+  `    def patch(self, n, m, fn, kind, param=0.):`,
+  `        xyz = np.stack(np.broadcast_arrays(*fn(u, v)), axis=2)`,
+  `        normal = np.cross(dx, dy)`,
+  ``,
+  `def main():`,
+  `    ctx = gl.create_standalone_context(require=330)`,
+  `    scene = Renderer(ctx)`,
+  `    while overlay.running():`,
+  `        scene.paint(elapsed, target)`,
+  `        overlay.present(target)`,
+];
+const KW = new Set(["def", "return", "if", "not", "and", "or", "in", "for", "while",
+  "class", "import", "from", "try", "except", "else", "elif", "with", "as", "lambda",
+  "pass", "True", "False", "None"]);
+const FUN = new Set(["ease", "festival", "fireflies", "pen_map", "trace_glyph",
+  "handwriting", "main", "patch", "paint", "append", "enumerate", "create_standalone_context"]);
+const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+function highlight(line) {
+  return line.replace(/(#.*|'[^']*'?|"[^"]*"?|\w+|\s+|.)/g, tok => {
+    if (tok[0] === "#") return `<span class="c">${esc(tok)}</span>`;
+    if (tok[0] === "'" || tok[0] === '"') return `<span class="s">${esc(tok)}</span>`;
+    if (KW.has(tok)) return `<span class="k">${esc(tok)}</span>`;
+    if (/^\d+$/.test(tok)) return `<span class="n">${esc(tok)}</span>`;
+    if (FUN.has(tok)) return `<span class="f">${esc(tok)}</span>`;
+    if (/^[A-Z0-9_]{2,}$/.test(tok)) return `<span class="v">${esc(tok)}</span>`;
+    if (!/[\w\s]/.test(tok)) return `<span class="o">${esc(tok)}</span>`;
+    return esc(tok);
+  });
+}
+codeEl.innerHTML = SRC.map((line, i) =>
+  `<div class="ln"><span class="no">${i + 1}</span><span class="tx">${highlight(line) || " "}</span></div>`
+).join("");
+const rowsEls = [...codeEl.querySelectorAll(".ln")];
+let lineH = 0;
+function measureCode() {
+  lineH = rowsEls[0] ? rowsEls[0].getBoundingClientRect().height : 0;
+}
+let lastCur = -1;
+function followCursor(cur) {
+  const c = Math.max(0, Math.min(rowsEls.length - 1, Math.round(cur)));
+  if (c === lastCur) return;
+  if (lastCur >= 0 && rowsEls[lastCur]) {
+    rowsEls[lastCur].classList.remove("cur");
+    rowsEls[lastCur].classList.add("done");
+  }
+  rowsEls[c].classList.add("cur");
+  lastCur = c;
+  const view = codeEl.parentElement.clientHeight - lineH * 2;
+  const offset = Math.max(0, Math.min(rowsEls.length * lineH - view, (c - 9) * lineH));
+  codeEl.style.transform = `translateY(${-offset}px)`;
+}
+
+/* =====================================================================
+   时间轴与渲染循环
+   ===================================================================== */
+const T = {
+  writeStart: 12.36,
+  get finish() { return this.writeStart + Math.min(8.4, Math.max(4.85, charTotal * 0.37)); },
+  get duration() { return this.finish + 4.34; },
+};
+
+const clock = { t: 0, last: performance.now(), paused: false };
+
+function resize() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.floor(window.innerWidth * dpr);
+  const h = Math.floor(window.innerHeight * dpr);
+  canvas.width = w;
+  canvas.height = h;
+  gl.viewport(0, 0, w, h);
+  measureCode();
+  gl.bindVertexArray(ptVAO);
+  gl.bindBuffer(gl.ARRAY_BUFFER, ptVBO);
+  gl.bufferData(gl.ARRAY_BUFFER, ptData.byteLength, gl.DYNAMIC_DRAW);
+}
+
+function draw(t) {
+  const F = festival(t);
+  const cssW = window.innerWidth, cssH = window.innerHeight;
+  const dpr = canvas.width / cssW;
+  const portrait = cssW < cssH;
+  const uU = portrait
+    ? Math.min(cssW / 1050, cssH / 1080)
+    : Math.min(cssW / 1920, cssH / 1080);
+
+  // 背景
+  gl.clearColor(0, 0, 0, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.disable(gl.DEPTH_TEST);
+  gl.disable(gl.BLEND);
+  gl.disable(gl.CULL_FACE);
+  gl.useProgram(bgProg.p);
+  gl.uniform1f(bgProg.u.uT, t);
+  gl.uniform1f(bgProg.u.uLight, F.light);
+  gl.uniform1f(bgProg.u.uGather, F.gather);
+  gl.bindVertexArray(bgVAO);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  // 球体（双面渲染，法线在着色器里朝相机翻转）
+  gl.enable(gl.DEPTH_TEST);
+  gl.useProgram(ballProg.p);
+  gl.uniform1f(ballProg.u.uT, t);
+  gl.uniform2f(ballProg.u.uK, 2 * uU / cssW, 2 * uU / cssH);
+  gl.uniform2f(ballProg.u.uOffset, 0.0, portrait ? 0.44 : 0.06);
+  gl.uniform1f(ballProg.u.uRibbon, F.ribbon);
+  gl.uniform1f(ballProg.u.uWishes, F.wishes);
+  gl.bindVertexArray(ballVAO);
+  gl.drawElements(gl.TRIANGLES, IDX.length, gl.UNSIGNED_INT, 0);
+  gl.disable(gl.DEPTH_TEST);
+
+  // 粒子（加性混合）
+  ptCount = 0;
+  sky(t, F);
+  decorate(t, F);
+  gl.useProgram(ptProg.p);
+  gl.uniform2f(ptProg.u.uRes, cssW, cssH);
+  gl.uniform1f(ptProg.u.uU, uU);
+  gl.uniform1f(ptProg.u.uPx, dpr);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE);
+  gl.bindVertexArray(ptVAO);
+  gl.bindBuffer(gl.ARRAY_BUFFER, ptVBO);
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, ptData.subarray(0, ptCount * 7));
+  gl.drawArrays(gl.POINTS, 0, ptCount);
+  gl.disable(gl.BLEND);
+}
+
+function dom(t) {
+  const pen = (t - T.writeStart) / (T.finish - T.writeStart);
+  const fadeIn = ease(0, .46, t);
+  const fadeOut = 1 - ease(T.duration - 1.26, T.duration, t);
+  const alpha = fadeIn * fadeOut;
+
+  // 信纸：标题先亮，笔迹随后
+  letterEl.style.opacity = (ease(10.4, 12.2, t) * fadeOut).toFixed(3);
+
+  // 逐字书写
+  if (pen > 0) {
+    const n = Math.floor(clamp(pen, 0, 1) * charTotal + 0.0001);
+    for (let i = 0; i < charTotal; i++) {
+      const on = i < n;
+      const el = letters[i];
+      if (on && !el.classList.contains("on")) el.classList.add("on");
+    }
+  } else if (pen <= 0 && letters.some(e => e.classList.contains("on"))) {
+    letters.forEach(e => e.classList.remove("on"));
+  }
+
+  // 代码面板
+  editorEl.style.opacity = (ease(1.1, 3.2, t) * 0.96 * fadeOut).toFixed(3);
+  if (lineH) followCursor(1.04 + t * (rowsEls.length - 1) / T.finish);
+
+  hudEl.style.opacity = (ease(1.6, 2.6, t) * fadeOut).toFixed(3);
+}
+
+function frame(now) {
+  const dt = Math.min(0.06, (now - clock.last) / 1000);
+  clock.last = now;
+  if (!clock.paused) clock.t += dt;
+  if (clock.t > T.duration + 1.6) restart();   // 自动循环
+
+  draw(clock.t);
+  dom(clock.t);
+  requestAnimationFrame(frame);
+}
+
+/* ---------- 交互 ---------- */
+function restart() {
+  clock.t = 0;
+  clock.paused = false;
+  lastCur = -1;
+  rowsEls.forEach(r => r.classList.remove("cur", "done"));
+  letters.forEach(e => e.classList.remove("on"));
+}
+document.getElementById("replay").addEventListener("click", restart);
+window.addEventListener("keydown", e => {
+  if (e.key === "Enter") restart();
+  if (e.key === "Escape") { clock.paused = !clock.paused; }
+});
+window.addEventListener("resize", () => { resize(); });
+
+resize();
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
