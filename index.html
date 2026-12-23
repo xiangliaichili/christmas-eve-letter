@@ -195,7 +195,7 @@
 </div>
 
 <div id="hud">
-  <span class="tip">Enter 重播 · Esc 退出</span>
+  <span class="tip">Enter 重播 · Esc 暂停/继续</span>
   <button id="replay">重播</button>
 </div>
 
@@ -419,11 +419,12 @@ in float aSize;
 in vec3 aColor;
 in float aSoft;    // 0 实心光点 1 柔光
 uniform vec2 uRes;
+uniform vec2 uShift;
 uniform float uU, uPx;
 out vec3 vColor;
 out float vSoft;
 void main(){
-    vec2 px = (aPos - vec2(960., 540.)) * uU + uRes * .5;
+    vec2 px = (aPos + uShift - vec2(960., 540.)) * uU + uRes * .5;
     vec2 ndc = px / uRes * 2.0 - 1.0;
     gl_Position = vec4(ndc.x, -ndc.y, 0., 1.);
     gl_PointSize = max(1.0, aSize * uU * uPx);
@@ -680,13 +681,16 @@ const DUST = gen(760, 7);
 const STARS = gen(1700, 7);
 const ARC = gen(420, 6);
 
+/* 可见设计坐标范围：竖屏下 Shift 后粒子仍铺满整屏 */
+const V = { uU: 1, span: 1240, yTop: -40, shiftY: 0 };
+
 function sky(t, F) {
   const [A, B, C, D, E, Fx, G] = DUST;
   const n = A.length;
   for (let i = 0; i < n; i++) {
     const a = A[i], b = B[i], c = C[i], d = D[i], e = E[i], f = Fx[i], g = G[i];
     const u = (a * 1920 + 23 * Math.sin(t * .7 + e * 23) + 18 * t * d) % 1920;
-    const v = (b * 1160 + t * 54 * (c + .17)) % 1160 - 40;
+    const v = V.yTop + ((b * V.span + t * 54 * (c + .17) / V.uU) % V.span);
     let k = (.13 + .87 * Math.pow(.5 + .5 * Math.sin(f * TAU + t * 1.77), 5)) * (.22 + .75 * F.gather);
     k *= clamp(Math.abs(u - 920) / 405, .18, 1);
     const s = .55 + .75 * F.light;
@@ -699,7 +703,7 @@ function sky(t, F) {
   for (let i = 0; i < n; i += 14) {
     const a = A[i], b = B[i], c = C[i], d = D[i], e = E[i], f = Fx[i];
     const u = (a * 1920 + 23 * Math.sin(t * .7 + e * 23) + 18 * t * d) % 1920;
-    const v = (b * 1160 + t * 54 * (c + .17)) % 1160 - 40;
+    const v = V.yTop + ((b * V.span + t * 54 * (c + .17) / V.uU) % V.span);
     let k = (.13 + .87 * Math.pow(.5 + .5 * Math.sin(f * TAU + t * 1.77), 5)) * (.22 + .75 * F.gather);
     k *= clamp(Math.abs(u - 920) / 405, .18, 1);
     addPoint(u, v, 8 + 23 * c, k * .22 * PEARL[0], k * .22 * PEARL[1], k * .22 * PEARL[2], 1);
@@ -796,7 +800,7 @@ function decorate(t, F) {
   // 缓缓落下的雪 / 火星
   for (let i = 0; i < 190; i++) {
     const a = sA[i], b = sB[i], c = sC[i], f = sF[i], g = sG[i];
-    const y = (1160 * b + t * (52 + 63 * c)) % 1160 - 53;
+    const y = V.yTop + ((b * V.span + t * (52 + 63 * c) / V.uU) % V.span);
     const gg = g * g * .63 + .04;
     addPoint(1920 * a, y, 9 + 18 * f, gg * .7, gg * .91, gg * 1., 1);
   }
@@ -965,6 +969,13 @@ function draw(t) {
   const uU = portrait
     ? Math.min(cssW / 1050, cssH / 1080)
     : Math.min(cssW / 1920, cssH / 1080);
+  const ballOffsetY = portrait ? 0.44 : 0.06;
+  // 让粒子环/萤火/地面光弧与球体中心在同一屏幕位置（原版竖屏只移了球）
+  const shiftY = cssH * (1 - ballOffsetY) / 2 - (cssH / 2 - 47 * uU);
+  V.uU = uU;
+  V.shiftY = shiftY;
+  V.span = cssH / uU + 80;
+  V.yTop = 540 + (-cssH / 2 - shiftY) / uU - 40;
 
   // 背景
   gl.clearColor(0, 0, 0, 1);
@@ -984,7 +995,7 @@ function draw(t) {
   gl.useProgram(ballProg.p);
   gl.uniform1f(ballProg.u.uT, t);
   gl.uniform2f(ballProg.u.uK, 2 * uU / cssW, 2 * uU / cssH);
-  gl.uniform2f(ballProg.u.uOffset, 0.0, portrait ? 0.44 : 0.06);
+  gl.uniform2f(ballProg.u.uOffset, 0.0, ballOffsetY);
   gl.uniform1f(ballProg.u.uRibbon, F.ribbon);
   gl.uniform1f(ballProg.u.uWishes, F.wishes);
   gl.bindVertexArray(ballVAO);
@@ -997,6 +1008,7 @@ function draw(t) {
   decorate(t, F);
   gl.useProgram(ptProg.p);
   gl.uniform2f(ptProg.u.uRes, cssW, cssH);
+  gl.uniform2f(ptProg.u.uShift, 0, shiftY);
   gl.uniform1f(ptProg.u.uU, uU);
   gl.uniform1f(ptProg.u.uPx, dpr);
   gl.enable(gl.BLEND);
